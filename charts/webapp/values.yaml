@@ -8,6 +8,9 @@ replicaCount: 2
 
 containerPort: 9898
 
+# Seconds a terminating pod keeps serving while it is removed from Service endpoints (needs Kubernetes 1.30+)
+preStopSleepSeconds: 10
+
 service:
   type: ClusterIP
   port: 80

@@ -30,6 +30,7 @@ spec:
     spec:
       serviceAccountName: {{ include "webapp.fullname" . }}
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -59,6 +60,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          # Keep serving for a few seconds after termination starts, so Service endpoints and kube-proxy
+          # stop routing to this pod before it shuts down. Without this, CI saw 503s right after upgrades.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.liveness.path }}

@@ -23,6 +23,15 @@ Kubernetes demos (`/healthz`, `/readyz`, `/metrics`).
 | Observability | Prometheus scrape annotations |
 | Environments | `values.yaml` (dev) and `values-prod.yaml` (more replicas, ingress) |
 
+## 🐞 What the CI caught
+
+The first pipeline run installed and tested fine, but `helm test` right after the **upgrade** got
+**HTTP 503**. The rollout was "complete", yet old pods were already shutting down while the Service
+still sent them traffic for a moment — exactly the dropped requests users would see during a deploy.
+Fix: a `preStop` sleep (`preStopSleepSeconds`, native `sleep` hook in Kubernetes 1.30+) so a pod keeps
+serving until it has been removed from the Service endpoints. The upgrade → test step now passes.
+This is why the pipeline tests *after the upgrade*, not only after the first install.
+
 ## CI pipeline
 
 1. `helm lint` with dev and prod values
