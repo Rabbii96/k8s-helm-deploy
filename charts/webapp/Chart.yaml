@@ -1,0 +1,8 @@
+apiVersion: v2
+name: webapp
+description: Production-style Helm chart for a stateless web service (probes, limits, non-root, HPA, PDB, NetworkPolicy)
+type: application
+version: 0.1.0
+appVersion: "6.7.1"
+maintainers:
+  - name: Fazle Rabbi

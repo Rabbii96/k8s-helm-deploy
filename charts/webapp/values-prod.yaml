@@ -1,0 +1,20 @@
+# Production overrides: more replicas, more headroom, ingress on.
+replicaCount: 3
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 10
+
+podDisruptionBudget:
+  minAvailable: 2
+
+ingress:
+  enabled: true
+  host: webapp.example.com

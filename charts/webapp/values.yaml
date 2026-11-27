@@ -1,0 +1,58 @@
+# Demo workload: podinfo, a small Go web app made for Kubernetes demos (/healthz, /readyz, /metrics).
+image:
+  repository: ghcr.io/stefanprodan/podinfo
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+containerPort: 9898
+
+service:
+  type: ClusterIP
+  port: 80
+
+# Extra environment for the app (rendered into a ConfigMap; a change triggers a rolling restart)
+config:
+  PODINFO_UI_MESSAGE: "Deployed with Helm"
+  PODINFO_UI_COLOR: "#2ea44f"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi    # no CPU limit on purpose: avoids throttling, requests still guarantee scheduling
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 2
+    periodSeconds: 5
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true      # only pods with the allowed label (and the test pod) may call the app
+
+ingress:
+  enabled: false
+  className: nginx
+  host: webapp.local
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9898"
+  prometheus.io/path: /metrics

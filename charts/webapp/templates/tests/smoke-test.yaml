@@ -1,0 +1,35 @@
+# `helm test` runs this pod after install: it calls the service from inside the cluster and checks
+# health, readiness and that the configured message is really served (config reached the app).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "webapp.fullname" . }}-smoke-test
+  labels:
+    {{ include "webapp.fullname" . }}-client: "true"
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: smoke
+      image: curlimages/curl:8.11.0
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      command: ["sh", "-c"]
+      args:
+        - |
+          set -e
+          base=http://{{ include "webapp.fullname" . }}:{{ .Values.service.port }}
+          curl -fsS "$base/healthz"
+          curl -fsS "$base/readyz"
+          curl -fsS "$base/" | grep -q {{ .Values.config.PODINFO_UI_MESSAGE | quote }}
+          echo "smoke test passed"

@@ -1,0 +1,57 @@
+name: Helm chart CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Lint (dev and prod values)
+        run: |
+          helm lint charts/webapp
+          helm lint charts/webapp -f charts/webapp/values-prod.yaml
+      - name: Validate rendered manifests against the Kubernetes schema (kubeconform)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          for values in values.yaml values-prod.yaml; do
+            helm template demo charts/webapp -f charts/webapp/$values | ./kubeconform -strict -summary -kubernetes-version 1.31.0
+          done
+
+  deploy-on-kind:
+    needs: static
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Create a local Kubernetes cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: ci
+
+      - name: Install the chart and wait for it to be ready
+        run: helm install demo charts/webapp --wait --timeout 3m
+
+      - name: helm test (in-cluster smoke test)
+        run: helm test demo --logs
+
+      - name: Zero-downtime upgrade — change config, expect a rolling restart
+        run: |
+          helm upgrade demo charts/webapp --wait --timeout 3m --set config.PODINFO_UI_MESSAGE="Upgraded in CI"
+          kubectl rollout status deployment/demo-webapp --timeout=2m
+          helm test demo --logs
+
+      - name: Roll back to revision 1 and verify
+        run: |
+          helm rollback demo 1 --wait --timeout 3m
+          helm test demo --logs
+          helm history demo
+
+      - name: Debug info on failure
+        if: failure()
+        run: |
+          kubectl get all -o wide
+          kubectl describe pods
+          kubectl logs -l app.kubernetes.io/name=webapp --tail=50
